@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cifras">
+<meta name="theme-color" content="#1f5f8b">
+<title>Cifras</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+
+/* Layout: una sola columna de móvil, tablero táctil con fichas grandes arrastrables o tocables */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --fg:#1b2430; --muted:#5d6b7a; --line:#d5dce3;
+  --num:#1f5f8b; --num-fg:#ffffff; --op:#e0900a; --op-fg:#1b1405; --res:#1e7f55;
+  --used:#d9dfe5; --used-fg:#8b97a3; --slot:#ffffff; --slot-fill:#e2eef7; --hover:#ffefb8;
+  --danger:#c0392b; --ok:#1e7f55;
+  --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:Inter,system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161c; --surface:#1a2129; --fg:#e8edf2; --muted:#9aa7b4; --line:#2e3a46;
+    --num:#2f79ad; --num-fg:#ffffff; --op:#e8a317; --op-fg:#1a1200; --res:#23865a;
+    --used:#26303a; --used-fg:#6d7a87; --slot:#141b22; --slot-fill:#1d2c3a; --hover:#4a3d12;
+    --danger:#ff8070; --ok:#4cc58a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161c; --surface:#1a2129; --fg:#e8edf2; --muted:#9aa7b4; --line:#2e3a46;
+  --num:#2f79ad; --num-fg:#ffffff; --op:#e8a317; --op-fg:#1a1200; --res:#23865a;
+  --used:#26303a; --used-fg:#6d7a87; --slot:#141b22; --slot-fill:#1d2c3a; --hover:#4a3d12;
+  --danger:#ff8070; --ok:#4cc58a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:16px; line-height:1.4;
+  margin:0; padding-block:12px 32px;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-tap-highlight-color:transparent; -webkit-text-size-adjust:100%;
+}
+.app{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--font-display);margin:0;text-wrap:balance;font-size:34px;letter-spacing:.02em}
+.sub{margin:2px 0 0;color:var(--muted);font-size:14px}
+.label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.hint{font-size:13px;color:var(--muted);margin:-2px 0 10px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+button,input{font-family:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--op);outline-offset:2px}
+.btn{min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:15px;cursor:pointer;touch-action:manipulation}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--num);color:var(--num-fg);border-color:transparent;font-size:17px;min-height:52px}
+.row-flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grow{flex:1}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+
+/* Selección de números */
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.pick button{height:50px;border:0;border-radius:10px;background:var(--slot-fill);font-family:var(--font-display);font-size:21px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.pick button.big{background:var(--op);color:var(--op-fg)}
+.pick button:disabled{opacity:.35}
+.chosen{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}
+.cslot{height:50px;border-radius:10px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:21px;font-weight:700;color:var(--muted);background:transparent}
+button.cslot{cursor:pointer;touch-action:manipulation}
+.cslot.on{border:0;background:var(--num);color:var(--num-fg)}
+.num-input{width:100%;height:54px;border-radius:10px;border:1.5px solid var(--line);background:var(--slot);font-family:var(--font-display);font-size:30px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.err{color:var(--danger);font-size:14px;min-height:20px;margin:0}
+.rules{font-size:13px;color:var(--muted);margin:0}
+
+/* Fichas */
+.tile{border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.tile.num{background:var(--num);color:var(--num-fg)}
+.tile.res{background:var(--res);color:#fff}
+.tile.op{background:var(--op);color:var(--op-fg)}
+.tile.used{background:var(--used);color:var(--used-fg);cursor:default}
+.locked .tile{cursor:default}
+.locked .tile.op{opacity:.5}
+.numtiles{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.numtiles .tile{height:58px;font-size:22px}
+.optiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.optiles .tile{height:54px;font-size:28px}
+
+/* Cabecera del juego y barra de tiempo */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.big-target{font-family:var(--font-display);font-size:60px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;color:var(--danger)}
+.timer{font-family:var(--font-display);font-size:40px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--danger)}
+.col-r{text-align:right}
+.bar{height:14px;border-radius:999px;background:var(--used);overflow:hidden}
+.bar-fill{height:100%;width:100%;background:var(--res);transform-origin:left center;transform:scaleX(1);transition:transform .1s linear,background-color .25s}
+.bar-fill.warn{background:var(--op)}
+.bar-fill.crit{background:var(--danger)}
+
+/* Ensayos */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:1fr 50px 1fr 14px 1fr 38px;gap:6px;align-items:center}
+.slot{height:54px;border-radius:10px;border:1.5px solid var(--line);background:var(--slot);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.slot.filled{background:var(--slot-fill)}
+.slot.hover{background:var(--hover);border-color:var(--op)}
+.slot.res-empty{cursor:default;border-style:dashed}
+.locked .slot{cursor:default}
+.row .tile.res{height:54px;font-size:22px}
+.eq{text-align:center;font-family:var(--font-display);font-weight:700;color:var(--muted)}
+.x{height:38px;width:38px;border-radius:50%;border:0;background:transparent;color:var(--muted);font-size:17px;cursor:pointer;touch-action:manipulation}
+.locked .x,.x.hide{visibility:hidden}
+.slot.frozen{opacity:.7;cursor:default}
+.btn.ok{background:var(--res);color:#fff;border-color:transparent;font-size:18px;min-height:56px}
+.pending{background:var(--hover);border-radius:10px;padding:8px 12px;font-size:14px;margin:0}
+
+/* Estado y soluciones */
+.best{font-weight:600;margin:0}
+.best.ok{color:var(--ok)}
+.msg{margin:0;min-height:22px;font-size:15px;color:var(--muted)}
+.msg.bad{color:var(--danger)}
+.result{font-weight:600;font-size:16px;margin:0}
+.result.ok{color:var(--ok)}
+.result.bad{color:var(--danger)}
+.sol-note{margin:0;font-weight:600}
+.solbox{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin-top:8px}
+.sol-h{font-family:var(--font-display);font-weight:700;margin:0 0 6px}
+.step{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-variant-numeric:tabular-nums;padding:2px 0}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;min-width:64px;height:56px;padding:0 16px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:24px;background:var(--fg);color:var(--bg);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+@media (prefers-reduced-motion: no-preference){.slot,.tile{transition:background .12s}}
+@media (prefers-reduced-motion: reduce){.bar-fill{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ============ PANTALLA 1: configuración ============ -->
+<section id="setup" class="app">
+  <div>
+    <h1>Cifras</h1>
+    <p class="sub">Calculadora de ensayos para la prueba de cifras</p>
+  </div>
+
+  <div class="panel">
+    <p class="label">1 · Elige 6 números (se pueden repetir)</p>
+    <div class="pick" id="pick"></div>
+    <div class="chosen" id="chosen"></div>
+    <div class="row-flex" style="margin-top:12px">
+      <span class="grow"></span>
+      <button class="btn" id="rndNums">Al azar</button>
+      <button class="btn" id="clrNums">Limpiar</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="label">2 · Número objetivo (3 cifras)</p>
+    <div class="row-flex">
+      <input id="targetIn" class="num-input grow" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Número objetivo">
+      <button class="btn" id="rndTarget">Al azar</button>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Al completar las tres cifras empieza el tiempo.</p>
+  </div>
+
+  <p class="err" id="setupErr" role="alert"></p>
+  <div class="row-flex">
+    <button class="btn" id="rndAll">Todo al azar</button>
+    <button class="btn primary grow" id="startBtn">¡Empezar!</button>
+  </div>
+  <p class="rules">Tienes 40 segundos. Solo valen resultados enteros positivos: la resta no puede dar 0 y la división debe ser exacta. Cada número o resultado se usa una vez. Cada cambio cuenta solo si lo validas con el botón Validar antes de que acabe el tiempo. Puntos: exacto 10, a 5 o menos 7, a 10 o menos 5.</p>
+</section>
+
+<!-- ============ PANTALLA 2: juego ============ -->
+<section id="game" class="app" hidden>
+  <div class="head">
+    <div>
+      <p class="label" style="margin:0 0 4px">Objetivo</p>
+      <div class="big-target" id="target"></div>
+    </div>
+    <div class="col-r">
+      <p class="label" style="margin:0 0 4px">Tiempo</p>
+      <div class="timer" id="timer"></div>
+    </div>
+  </div>
+  <div class="bar" id="bar" role="progressbar" aria-label="Tiempo restante" aria-valuemin="0" aria-valuemax="40" aria-valuenow="40"><div class="bar-fill" id="barFill"></div></div>
+
+  <div>
+    <p class="label">Números</p>
+    <div class="numtiles" id="numTiles"></div>
+  </div>
+
+  <div>
+    <p class="label">Operaciones</p>
+    <div class="optiles">
+      <div class="tile op" data-drag="o:+" role="button" aria-label="Sumar">+</div>
+      <div class="tile op" data-drag="o:-" role="button" aria-label="Restar">−</div>
+      <div class="tile op" data-drag="o:*" role="button" aria-label="Multiplicar">×</div>
+      <div class="tile op" data-drag="o:/" role="button" aria-label="Dividir">/</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="label">Ensayos</p>
+    <p class="hint">Toca un número u operación de la última línea para cambiarlo. ✕ borra una línea. Los cambios solo cuentan si pulsas Validar a tiempo.</p>
+    <div class="rows" id="rows"></div>
+  </div>
+
+  <button class="btn ok" id="btnValidate" disabled>Validar</button>
+  <p class="pending" id="pending" hidden>Cambios sin validar: si se acaba el tiempo no cuentan.</p>
+  <p class="best" id="best"></p>
+  <p class="msg" id="msg"></p>
+  <p class="result" id="result"></p>
+  <div class="actions">
+    <button class="btn" id="btnFinish">Terminar ahora</button>
+    <button class="btn" id="btnSol" hidden>Ver soluciones</button>
+    <button class="btn" id="btnAgain">Volver a jugar</button>
+    <button class="btn" id="btnNew">Nueva partida</button>
+  </div>
+  <div id="sol"></div>
+</section>
+
+</div>
+
+<script>
+/* ---------- utilidades ---------- */
+var SMALL=[1,2,3,4,5,6,7,8,9,10], LARGE=[25,50,100];
+var TIME=40;
+var OPS={'+':'+','-':'−','*':'×','/':'/'};
+var $=function(id){return document.getElementById(id)};
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
+function pad(n){return (n<10?'0':'')+n}
+function points(d){return d===0?10:d<=5?7:d<=10?5:0}
+
+/* ---------- sonido ---------- */
+var actx=null;
+function unlockAudio(){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!actx&&AC)actx=new AC();
+    if(actx&&actx.state==='suspended')actx.resume();
+  }catch(e){}
+}
+['pointerdown','pointerup','touchend','click'].forEach(function(t){document.addEventListener(t,unlockAudio,{passive:true})});
+function tone(freq,start,dur){
+  var o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+start;
+  o.type='sine'; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.35,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t); o.stop(t+dur+0.03);
+}
+function beep(n){            /* 1 = pitido simple (10 s), 2 = pitido doble más agudo (5 s) */
+  if(!actx)return;
+  try{
+    if(actx.state==='suspended')actx.resume();
+    if(n===1)tone(880,0,0.16);
+    else{tone(1175,0,0.12);tone(1175,0.2,0.12)}
+  }catch(e){}
+}
+
+/* SOLVER-START */
+function solve(nums,target){
+  var best={diff:Infinity,steps:[]}, seen={}, FOUND={};
+  function consider(v,steps){
+    var d=Math.abs(v-target);
+    if(d<best.diff||(d===best.diff&&steps.length<best.steps.length)){best.diff=d;best.steps=steps;}
+    if(d===0)throw FOUND;
+  }
+  function rec(items){
+    var key=items.map(function(i){return i[0]}).sort(function(a,b){return a-b}).join(',');
+    if(seen[key])return; seen[key]=1;
+    var n=items.length;
+    for(var i=0;i<n;i++)for(var j=i+1;j<n;j++){
+      var x=items[i][0],sx=items[i][1],y=items[j][0],sy=items[j][1],t;
+      if(x<y){t=x;x=y;y=t;t=sx;sx=sy;sy=t;}
+      var rest=items.filter(function(_,k){return k!==i&&k!==j});
+      var c=[[x+y,'+']];
+      if(y!==1)c.push([x*y,'×']);
+      if(x!==y)c.push([x-y,'−']);
+      if(y!==1&&x%y===0)c.push([x/y,'/']);
+      for(var q=0;q<c.length;q++){
+        var r=c[q][0],o=c[q][1];
+        var steps=sx.concat(sy,[x+' '+o+' '+y+' = '+r]);
+        consider(r,steps);
+        if(rest.length)rec(rest.concat([[r,steps]]));
+      }
+    }
+  }
+  try{
+    nums.forEach(function(v){consider(v,[])});
+    rec(nums.map(function(v){return [v,[]]}));
+  }catch(e){if(e!==FOUND)throw e;}
+  return best;
+}
+
+/* Reúne soluciones exactas distintas (a salvo de reordenaciones de sumas y productos). */
+function solveMany(nums,target,wantMax,limitMs){
+  var t0=Date.now(),found=[],keys={},seen={},nodes=0,STOP={};
+  function mk(op,a,b){
+    var n={op:op};
+    if(op==='+'||op==='*'){
+      var kids=[];
+      [a,b].forEach(function(c){if(c.op===op)kids=kids.concat(c.kids);else kids.push(c)});
+      n.kids=kids;
+      n.s=op+'('+kids.map(function(k){return k.s}).sort().join(',')+')';
+    }else n.s=op+'('+a.s+','+b.s+')';
+    return n;
+  }
+  function rec(items){
+    if(++nodes%1024===0&&Date.now()-t0>limitMs)throw STOP;
+    var key=items.map(function(i){return i[2].s}).sort().join('|');
+    if(seen[key])return; seen[key]=1;
+    var n=items.length;
+    for(var i=0;i<n;i++)for(var j=i+1;j<n;j++){
+      var A=items[i],B=items[j],T;
+      if(A[0]<B[0]){T=A;A=B;B=T}
+      var x=A[0],y=B[0];
+      var rest=items.filter(function(_,k){return k!==i&&k!==j});
+      var c=[['+',x+y]];
+      if(y!==1)c.push(['*',x*y]);
+      if(x!==y)c.push(['-',x-y]);
+      if(y!==1&&x%y===0)c.push(['/',x/y]);
+      for(var q=0;q<c.length;q++){
+        var o=c[q][0],r=c[q][1];
+        var node=mk(o,A[2],B[2]);
+        var steps=A[1].concat(B[1],[x+' '+OPS[o]+' '+y+' = '+r]);
+        if(r===target){
+          if(!keys[node.s]){keys[node.s]=1;found.push(steps);if(found.length>=wantMax)throw STOP}
+          continue;
+        }
+        if(rest.length)rec(rest.concat([[r,steps,node]]));
+      }
+    }
+  }
+  try{rec(nums.map(function(v){return [v,[],{s:String(v)}]}))}catch(e){if(e!==STOP)throw e}
+  return found;
+}
+
+/* Elige n soluciones: la más corta primero y después las que menos pasos comparten con las ya elegidas. */
+function pickDiverse(sols,n){
+  if(!sols.length)return [];
+  sols=sols.slice().sort(function(a,b){return a.length-b.length});
+  var out=[sols.shift()];
+  while(out.length<n&&sols.length){
+    var used={};
+    out.forEach(function(s){s.forEach(function(t){used[t]=1})});
+    var bi=0,bs=Infinity;
+    sols.forEach(function(s,i){
+      var sh=s.filter(function(t){return used[t]}).length;
+      var score=sh*100+s.length;
+      if(score<bs){bs=score;bi=i}
+    });
+    out.push(sols.splice(bi,1)[0]);
+  }
+  return out;
+}
+/* SOLVER-END */
+
+/* ---------- configuración ---------- */
+var chosen=[];
+
+function buildPick(){
+  var h='';
+  SMALL.concat(LARGE).forEach(function(n){
+    h+='<button type="button" data-n="'+n+'"'+(LARGE.indexOf(n)>=0?' class="big"':'')+'>'+n+'</button>';
+  });
+  $('pick').innerHTML=h;
+}
+function updateSetup(){
+  var h='';
+  for(var i=0;i<6;i++){
+    h+= i<chosen.length
+      ? '<button type="button" class="cslot on" data-i="'+i+'" aria-label="Quitar '+chosen[i]+'">'+chosen[i]+'</button>'
+      : '<div class="cslot">·</div>';
+  }
+  $('chosen').innerHTML=h;
+  var full=chosen.length>=6;
+  Array.prototype.forEach.call($('pick').children,function(b){b.disabled=full});
+}
+function setRandomNumbers(){
+  var k=Math.floor(Math.random()*5),out=[],i;     /* entre 0 y 4 grandes, con repeticiones libres */
+  for(i=0;i<k;i++)out.push(rnd(LARGE));
+  for(i=0;i<6-k;i++)out.push(rnd(SMALL));
+  for(i=out.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=out[i];out[i]=out[j];out[j]=t}
+  chosen=out; updateSetup();
+}
+function setRandomTarget(){$('targetIn').value=String(100+Math.floor(Math.random()*900))}
+
+/* Empieza solo cuando hay 6 números y un objetivo de tres cifras. */
+function tryAutoStart(){
+  var err=$('setupErr'),v=$('targetIn').value;
+  if(v.length<3){err.textContent='';return}
+  var t=parseInt(v,10);
+  if(!(t>=100&&t<=999)){err.textContent='El objetivo debe tener tres cifras (100–999).';return}
+  if(chosen.length!==6){err.textContent='Elige los 6 números y empezará solo.';return}
+  err.textContent='';
+  try{$('targetIn').blur()}catch(e){}
+  newGame(chosen.slice(),t);
+}
+
+$('pick').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-n]'); if(!b||chosen.length>=6)return;
+  chosen.push(parseInt(b.dataset.n,10)); updateSetup(); tryAutoStart();
+});
+$('chosen').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-i]'); if(!b)return;
+  chosen.splice(parseInt(b.dataset.i,10),1); updateSetup();
+});
+$('targetIn').addEventListener('input',function(){
+  this.value=this.value.replace(/\D/g,'').slice(0,3);
+  tryAutoStart();
+});
+$('rndNums').onclick=function(){setRandomNumbers();tryAutoStart()};
+$('clrNums').onclick=function(){chosen=[];$('targetIn').value='';$('setupErr').textContent='';updateSetup()};
+$('rndTarget').onclick=function(){setRandomTarget();tryAutoStart()};
+$('rndAll').onclick=function(){setRandomNumbers();setRandomTarget();tryAutoStart()};
+$('startBtn').onclick=function(){
+  var err=$('setupErr'),v=$('targetIn').value,t=parseInt(v,10);
+  if(chosen.length!==6){err.textContent='Elige exactamente 6 números.';return}
+  if(!/^\d{3}$/.test(v)||!(t>=100&&t<=999)){err.textContent='El objetivo debe tener tres cifras (100–999).';return}
+  tryAutoStart();
+};
+
+/* ---------- juego ---------- */
+var G=null;
+function tileById(id){for(var i=0;i<G.tiles.length;i++)if(G.tiles[i].id===id)return G.tiles[i];return null}
+function rowById(id){for(var i=0;i<G.rows.length;i++)if(G.rows[i].id===id)return G.rows[i];return null}
+
+function newGame(numbers,target){
+  if(G&&G.timer)clearInterval(G.timer);
+  G={numbers:numbers,target:target,locked:false,tiles:[],rows:[],uid:1,timer:null,valid:null,dirty:false,
+     endAt:0,ms:TIME*1000,secs:TIME,b10:false,b5:false,left:0,
+     msg:'',bad:false,result:'',resultCls:'',solHTML:'',solving:false};
+  numbers.forEach(function(v){G.tiles.push({id:G.uid++,value:v,kind:'num',used:false})});
+  addRow();
+  G.valid=snap();
+  $('setup').hidden=true; $('game').hidden=false;
+  say('Toca una ficha para colocarla o arrástrala a un hueco.');
+  render();
+  G.endAt=Date.now()+TIME*1000;
+  G.timer=setInterval(tick,100);
+  window.scrollTo(0,0);
+}
+function addRow(){G.rows.push({id:G.uid++,a:null,b:null,op:null,res:null,closed:false,last:null})}
+function say(m,bad){G.msg=m;G.bad=!!bad}
+function bestValue(tiles){
+  var b=null,d=Infinity;
+  tiles.forEach(function(t){
+    var x=Math.abs(t.value-G.target);
+    if(x<d||(x===d&&t.value<b)){d=x;b=t.value}
+  });
+  return {v:b,d:d};
+}
+
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function snap(){return {rows:clone(G.rows),tiles:clone(G.tiles)}}
+function hasContent(r){return r.a!=null||r.b!=null||!!r.op}
+/* Firma del tablero (por valores) para saber si hay cambios sin validar. */
+function sig(rows,tiles){
+  function val(id){for(var i=0;i<tiles.length;i++)if(tiles[i].id===id)return tiles[i].value;return '_'}
+  return rows.filter(hasContent).map(function(r){
+    return (r.a!=null?val(r.a):'_')+(r.op||'_')+(r.b!=null?val(r.b):'_')+(r.closed?'=':'?');
+  }).join('|');
+}
+/* Última línea con algo escrito: la única línea cerrada que se puede cambiar. */
+function lastEntered(){
+  for(var i=G.rows.length-1;i>=0;i--)if(hasContent(G.rows[i]))return G.rows[i];
+  return null;
+}
+function isLocked(row){return row.closed&&row!==lastEntered()}
+var LOCKED_MSG='Solo puedes cambiar la última línea. Usa ✕ para borrar otra.';
+
+/* Deja como mucho una fila vacía y siempre una fila abierta mientras queden 2 fichas libres. */
+function normalize(){
+  if(G.locked)return;
+  var open=G.rows.filter(function(r){return !r.closed});
+  var empties=open.filter(function(r){return r.a==null&&r.b==null&&!r.op});
+  var drop=[];
+  if(empties.length&&open.length>empties.length)drop=empties;
+  else if(empties.length>1)drop=empties.slice(0,empties.length-1);
+  G.rows=G.rows.filter(function(r){return drop.indexOf(r)<0});
+  if(!G.rows.some(function(r){return !r.closed})&&G.tiles.filter(function(t){return !t.used}).length>=2)addRow();
+}
+
+function producerOf(tileId){
+  for(var i=0;i<G.rows.length;i++)if(G.rows[i].res===tileId)return G.rows[i];
+  return null;
+}
+function dependsOnRow(tileId,row){
+  var p=producerOf(tileId); if(!p)return false;
+  if(p===row)return true;
+  return [p.a,p.b].some(function(id){return id!=null&&dependsOnRow(id,row)});
+}
+/* Quita el resultado de un ensayo cerrado y, en cadena, de todos los ensayos que lo usaban. */
+function invalidate(row){
+  if(!row.closed)return;
+  var rid=row.res;
+  row.closed=false; row.res=null;
+  G.rows.forEach(function(r){
+    if(r.a===rid){r.a=null;invalidate(r)}
+    if(r.b===rid){r.b=null;invalidate(r)}
+  });
+  G.tiles=G.tiles.filter(function(t){return t.id!==rid});
+}
+
+function place(row,key,p){
+  if(G.locked)return;
+  if(isLocked(row)){say(LOCKED_MSG,true);render();return}
+  if(key==='op'){
+    if(p.type!=='op')return;
+  }else{
+    if(p.type!=='tile')return;
+    var t=tileById(p.id); if(!t||t.used)return;
+    if(row.closed&&dependsOnRow(t.id,row)){say('Ese resultado depende de este ensayo.',true);render();return}
+  }
+  if(row.closed)invalidate(row);
+  if(key==='op')row.op=p.op;
+  else{
+    var t2=tileById(p.id);
+    var old=row[key]; if(old!=null)tileById(old).used=false;
+    row[key]=t2.id; t2.used=true;
+  }
+  row.last=key;
+  tryCompute(row);
+  normalize();
+  render();
+}
+function clearSlot(row,key){
+  if(G.locked||!key)return;
+  if(key==='op')row.op=null;
+  else if(row[key]!=null){tileById(row[key]).used=false;row[key]=null}
+}
+/* Toca un hueco ocupado de la última línea: lo vacía y reabre el ensayo. */
+function editSlot(row,key){
+  if(G.locked)return;
+  if(isLocked(row)){say(LOCKED_MSG,true);render();return}
+  if(key==='op'?!row.op:row[key]==null)return;
+  invalidate(row);
+  clearSlot(row,key);
+  say('');
+  normalize();
+  render();
+}
+function tryCompute(row){
+  if(row.a==null||row.b==null||!row.op)return;
+  var x=tileById(row.a).value,y=tileById(row.b).value,op=row.op,swap=false,r;
+  if(op==='+')r=x+y;
+  else if(op==='*')r=x*y;
+  else if(op==='-'){
+    if(x===y)return fail(row,'La resta daría 0: solo valen resultados positivos.');
+    if(x<y){swap=true;var t=x;x=y;y=t}
+    r=x-y;
+  }else{
+    if(x<y){swap=true;var u=x;x=y;y=u}
+    if(y===0||x%y!==0)return fail(row,'La división debe ser exacta, sin decimales.');
+    r=x/y;
+  }
+  if(swap){var s=row.a;row.a=row.b;row.b=s}
+  var res={id:G.uid++,value:r,kind:'res',used:false};
+  G.tiles.push(res);
+  row.res=res.id; row.closed=true;
+  say(x+' '+OPS[op]+' '+y+' = '+r);
+  if(r===G.target)say('¡Has llegado a '+G.target+'! Pulsa Validar para darlo por bueno.');
+}
+function fail(row,m){say(m,true);clearSlot(row,row.last)}
+
+function removeRow(id){
+  var row=rowById(id); if(!row||G.locked)return;
+  deleteRow(row);
+  say('');
+  normalize();
+  render();
+}
+function deleteRow(row){
+  invalidate(row);
+  [row.a,row.b].forEach(function(id){if(id!=null){var t=tileById(id);if(t)t.used=false}});
+  G.rows=G.rows.filter(function(r){return r!==row});
+}
+
+/* ---------- tiempo ---------- */
+function paintTimer(ms){
+  var s=Math.ceil(ms/1000);
+  $('timer').textContent=pad(Math.floor(s/60))+':'+pad(s%60);
+  $('timer').classList.toggle('low',s<=10);
+  var f=$('barFill');
+  f.style.transform='scaleX('+(ms/(TIME*1000))+')';
+  f.className='bar-fill'+(s<=5?' crit':s<=10?' warn':'');
+  $('bar').setAttribute('aria-valuenow',s);
+}
+function tick(){
+  if(!G||G.locked)return;
+  var ms=Math.max(0,G.endAt-Date.now()),secs=Math.ceil(ms/1000);
+  G.ms=ms;
+  if(secs!==G.secs){
+    G.secs=secs;
+    if(secs<=5&&!G.b5){G.b5=true;G.b10=true;beep(2)}
+    else if(secs<=10&&!G.b10){G.b10=true;beep(1)}
+  }
+  paintTimer(ms);
+  if(ms<=0)endGame('time');
+}
+/* Confirma el tablero actual: a partir de aquí cuenta para la puntuación. */
+function validate(){
+  if(!G||G.locked)return;
+  G.dirty=sig(G.rows,G.tiles)!==sig(G.valid.rows,G.valid.tiles);
+  if(!G.dirty)return;
+  G.valid=snap();
+  G.dirty=false;
+  say('Cambios validados.');
+  if(bestValue(G.valid.tiles).d===0){endGame('exact');return}
+  render();
+}
+function endGame(reason){
+  if(G.locked)return;
+  G.locked=true; clearInterval(G.timer);
+  G.ms=Math.max(0,G.endAt-Date.now());
+  G.left=Math.floor(G.ms/1000);
+  /* Lo que no se ha validado se da por no realizado. */
+  var lost='';
+  if(sig(G.rows,G.tiles)!==sig(G.valid.rows,G.valid.tiles)){
+    var reached=G.tiles.some(function(t){return t.kind==='res'&&t.value===G.target});
+    lost=reached?'Llegaste a '+G.target+' pero no lo validaste a tiempo. ':'Los cambios sin validar no cuentan. ';
+    G.rows=clone(G.valid.rows); G.tiles=clone(G.valid.tiles);
+  }
+  G.dirty=false;
+  var b=bestValue(G.tiles),pts=points(b.d);
+  if(b.d===0){
+    G.result='¡Exacto! Has conseguido '+G.target+' con '+G.left+' s de sobra. Puntos: '+pts;
+    G.resultCls='ok';
+  }else{
+    G.result=(reason==='time'?'¡Se acabó el tiempo! ':'Ensayo terminado. ')+lost+'Mejor aproximación: '+b.v+' (diferencia '+b.d+'). Puntos: '+pts;
+    G.resultCls=pts===0?'bad':'';
+  }
+  say('');
+  render();
+}
+
+/* ---------- soluciones ---------- */
+function solBlock(i,total,steps){
+  var h='<div class="solbox"><p class="sol-h">'+(total>1?'Solución '+(i+1):'Solución');
+  if(steps.length)h+=' · '+steps.length+(steps.length===1?' paso':' pasos');
+  h+='</p>';
+  if(!steps.length)h+='<div class="step">El número ya está entre los dados.</div>';
+  steps.forEach(function(s){h+='<div class="step">'+s+'</div>'});
+  return h+'</div>';
+}
+function showSolutions(){
+  if(!G||!G.locked||G.solving)return;
+  var g=G;
+  g.solving=true; g.solHTML='<p class="sol-note">Buscando soluciones…</p>'; render();
+  setTimeout(function(){
+    if(G!==g)return;
+    var r=solve(g.numbers,g.target),html;
+    if(r.diff===0){
+      var sols;
+      if(g.numbers.indexOf(g.target)>=0)sols=[[]];
+      else{
+        sols=pickDiverse(solveMany(g.numbers,g.target,40,1500),3);
+        if(!sols.length)sols=[r.steps];
+      }
+      html='<p class="sol-note">'+(sols.length>1?'Soluciones posibles:':'Solución:')+'</p>'+
+           sols.map(function(s,i){return solBlock(i,sols.length,s)}).join('');
+    }else if(!r.steps.length){
+      html='<p class="sol-note">No hay solución exacta. El número más cercano ya está entre los dados (diferencia '+r.diff+').</p>';
+    }else{
+      html='<p class="sol-note">No hay solución exacta. Mejor aproximación (diferencia '+r.diff+'):</p>'+solBlock(0,1,r.steps);
+    }
+    g.solHTML=html; g.solving=false; render();
+  },40);
+}
+
+/* ---------- pintado ---------- */
+function rowHTML(r){
+  var a=r.a!=null?tileById(r.a):null,b=r.b!=null?tileById(r.b):null,frozen=isLocked(r)?' frozen':'';
+  function slot(k,txt,filled){
+    return '<div class="slot'+(filled?' filled':'')+frozen+'" data-slot="'+r.id+':'+k+'" role="button">'+txt+'</div>';
+  }
+  var res;
+  if(r.closed){var t=tileById(r.res);res='<div class="tile res'+(t.used?' used':'')+'" data-drag="t:'+t.id+'">'+t.value+'</div>'}
+  else res='<div class="slot res-empty"></div>';
+  return '<div class="row">'+slot('a',a?a.value:'',!!a)+slot('op',r.op?OPS[r.op]:'',!!r.op)+slot('b',b?b.value:'',!!b)+
+    '<span class="eq">=</span>'+res+'<button type="button" class="x'+(hasContent(r)?'':' hide')+'" data-del="'+r.id+'" aria-label="Eliminar ensayo">✕</button></div>';
+}
+function render(){
+  if(!G)return;
+  $('target').textContent=G.target;
+  paintTimer(G.ms);
+  $('numTiles').innerHTML=G.tiles.filter(function(t){return t.kind==='num'}).map(function(t){
+    return '<div class="tile num'+(t.used?' used':'')+'" data-drag="t:'+t.id+'">'+t.value+'</div>';
+  }).join('');
+  $('rows').innerHTML=G.rows.map(rowHTML).join('');
+  G.dirty=sig(G.rows,G.tiles)!==sig(G.valid.rows,G.valid.tiles);
+  var b=bestValue(G.valid.tiles),be=$('best');
+  be.textContent=b.d===0?'Objetivo conseguido: '+b.v:'Más cercano validado: '+b.v+' (diferencia '+b.d+')';
+  be.className='best'+(b.d===0?' ok':'');
+  var m=$('msg'); m.textContent=G.msg; m.className='msg'+(G.bad?' bad':'');
+  var rs=$('result'); rs.textContent=G.result; rs.className='result '+G.resultCls;
+  $('game').classList.toggle('locked',G.locked);
+  $('btnFinish').hidden=G.locked;
+  $('btnSol').hidden=!G.locked;
+  $('btnSol').disabled=G.solving;
+  $('btnValidate').hidden=G.locked;
+  $('btnValidate').disabled=!G.dirty;
+  $('pending').hidden=G.locked||!G.dirty;
+  $('sol').innerHTML=G.solHTML;
+}
+
+$('rows').addEventListener('click',function(e){
+  if(!G||G.locked)return;
+  var d=e.target.closest('[data-del]');
+  if(d){removeRow(parseInt(d.dataset.del,10));return}
+  var s=e.target.closest('[data-slot]');
+  if(s){
+    var p=s.dataset.slot.split(':'),row=rowById(parseInt(p[0],10));
+    if(row)editSlot(row,p[1]);
+  }
+});
+$('btnFinish').onclick=function(){if(G)endGame('manual')};
+$('btnSol').onclick=showSolutions;
+$('btnValidate').onclick=validate;
+$('btnAgain').onclick=function(){if(G)newGame(G.numbers.slice(),G.target)};
+$('btnNew').onclick=function(){
+  if(G&&G.timer)clearInterval(G.timer);
+  G=null; chosen=[]; $('targetIn').value=''; $('setupErr').textContent='';
+  updateSetup();
+  $('game').hidden=true; $('setup').hidden=false;
+};
+
+/* ---------- tocar y arrastrar ---------- */
+var dr=null;
+function parsePayload(s){
+  if(s.indexOf('t:')===0){
+    var t=tileById(parseInt(s.slice(2),10));
+    return t&&!t.used?{type:'tile',id:t.id}:null;
+  }
+  if(s.indexOf('o:')===0)return {type:'op',op:s.slice(2)};
+  return null;
+}
+function autoPlace(p){
+  var row=null;
+  G.rows.forEach(function(r){if(!row&&!r.closed)row=r});
+  if(!row)return;
+  if(p.type==='op')place(row,'op',p);
+  else if(row.a==null)place(row,'a',p);
+  else if(row.b==null)place(row,'b',p);
+}
+function slotAt(x,y,p){
+  var pad=10,found=null;
+  Array.prototype.forEach.call(document.querySelectorAll('#rows .slot[data-slot]:not(.frozen)'),function(el){
+    var k=el.dataset.slot.split(':')[1];
+    if((k==='op')!==(p.type==='op'))return;
+    var r=el.getBoundingClientRect();
+    if(!found&&x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad)found=el;
+  });
+  return found;
+}
+function clearHover(){
+  if(dr&&dr.hover){dr.hover.classList.remove('hover');dr.hover=null}
+}
+function endDrag(){
+  if(dr&&dr.ghost)dr.ghost.remove();
+  dr=null;
+}
+document.addEventListener('pointerdown',function(e){
+  if(!G||G.locked||dr)return;
+  var el=e.target.closest('[data-drag]'); if(!el)return;
+  var p=parsePayload(el.dataset.drag); if(!p)return;
+  dr={p:p,el:el,x:e.clientX,y:e.clientY,moved:false,ghost:null,hover:null,
+      lift:e.pointerType==='touch'?56:0,id:e.pointerId};
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+});
+document.addEventListener('pointermove',function(e){
+  if(!dr||e.pointerId!==dr.id)return;
+  if(!dr.moved){
+    if(Math.hypot(e.clientX-dr.x,e.clientY-dr.y)<8)return;
+    dr.moved=true;
+    var g=document.createElement('div');
+    g.className='ghost'; g.textContent=dr.el.textContent;
+    document.body.appendChild(g); dr.ghost=g;
+  }
+  var gx=e.clientX,gy=e.clientY-dr.lift;
+  dr.ghost.style.transform='translate('+(gx-dr.ghost.offsetWidth/2)+'px,'+(gy-dr.ghost.offsetHeight/2)+'px)';
+  var s=slotAt(gx,gy,dr.p);
+  if(s!==dr.hover){clearHover();dr.hover=s;if(s)s.classList.add('hover')}
+});
+document.addEventListener('pointerup',function(e){
+  if(!dr||e.pointerId!==dr.id)return;
+  var d=dr;
+  if(d.moved){
+    var s=slotAt(e.clientX,e.clientY-d.lift,d.p);
+    clearHover(); endDrag();
+    if(s){var q=s.dataset.slot.split(':'),row=rowById(parseInt(q[0],10));if(row)place(row,q[1],d.p)}
+  }else{
+    endDrag(); autoPlace(d.p);
+  }
+});
+document.addEventListener('pointercancel',function(){clearHover();endDrag()});
+document.addEventListener('contextmenu',function(e){if(e.target.closest('.tile'))e.preventDefault()});
+
+/* ---------- arranque ---------- */
+buildPick();
+updateSetup();
+</script>
+</body>
+</html>
